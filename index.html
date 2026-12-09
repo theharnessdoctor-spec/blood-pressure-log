@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the artifact's routes and 404s. -->
+    <link rel="icon" href="data:," />
+    <title>Blood Pressure Log</title>
+    <style>
+      /* Phone tap targets: at least 32px tall. */
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      /* The phone host's bottom bar covers the end of the page; it reports its
+         height as --bottom-padding, and on iPhone as the bottom safe-area inset. */
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef1f4;
+        --surface: #ffffff;
+        --surface-2: #e6ebef;
+        --ink: #17222c;
+        --ink-soft: #54636f;
+        --line: #d3dbe1;
+        --accent: #b3263a;
+        --accent-ink: #ffffff;
+        --sys: #b3263a;
+        --dia: #1d5fa8;
+        --ok: #1c7a3f;
+        --warn: #9a6a00;
+        --high: #b3263a;
+        --field: #ffffff;
+        --shadow: 0 1px 3px rgba(23, 34, 44, 0.10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #10161c;
+          --surface: #1a232c;
+          --surface-2: #242f3a;
+          --ink: #eef3f7;
+          --ink-soft: #a7b5c0;
+          --line: #33424f;
+          --accent: #d94a5e;
+          --accent-ink: #ffffff;
+          --sys: #f0738a;
+          --dia: #6ea8e8;
+          --ok: #4cc477;
+          --warn: #e0aa3e;
+          --high: #f0738a;
+          --field: #131b22;
+          --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.45;
+      }
+      main {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      h1 {
+        font-size: 1.9rem;
+        line-height: 1.15;
+        margin: 4px 0 4px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--ink-soft);
+        margin: 0 0 18px;
+        font-size: 1rem;
+      }
+      section.card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      section.card h2 {
+        font-size: 1.05rem;
+        margin: 0 0 12px;
+      }
+      /* --- Add form --- */
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+      }
+      .field label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.95rem;
+        margin-bottom: 6px;
+      }
+      .field label .unit {
+        display: block;
+        font-weight: 400;
+        color: var(--ink-soft);
+        font-size: 0.8rem;
+      }
+      .field input {
+        width: 100%;
+        font-size: 1.7rem;
+        font-weight: 700;
+        text-align: center;
+        padding: 10px 4px;
+        border: 2px solid var(--line);
+        border-radius: 10px;
+        background: var(--field);
+        color: var(--ink);
+        min-height: 3.6rem;
+      }
+      .field input:focus {
+        outline: none;
+        border-color: var(--dia);
+      }
+      .note-field { margin-top: 12px; }
+      .note-field label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.95rem;
+        margin-bottom: 6px;
+      }
+      .note-field label .unit { font-weight: 400; color: var(--ink-soft); font-size: 0.85rem; }
+      .note-field input {
+        width: 100%;
+        font-size: 1.05rem;
+        padding: 10px 12px;
+        border: 2px solid var(--line);
+        border-radius: 10px;
+        background: var(--field);
+        color: var(--ink);
+        min-height: 3rem;
+      }
+      .note-field input:focus { outline: none; border-color: var(--dia); }
+      .dt-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .dt-fields .field input {
+        font-size: 1.15rem;
+        font-weight: 600;
+        min-height: 3rem;
+        padding: 8px 4px;
+      }
+      .dt-hint {
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+        margin: 8px 0 0;
+      }
+      .add-btn {
+        width: 100%;
+        margin-top: 14px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: none;
+        border-radius: 10px;
+        font-size: 1.25rem;
+        font-weight: 700;
+        padding: 14px;
+        min-height: 3.4rem;
+        cursor: pointer;
+      }
+      .add-btn:active { filter: brightness(1.15); }
+      .error {
+        display: none;
+        margin-top: 12px;
+        background: var(--surface-2);
+        border: 1px solid var(--high);
+        color: var(--high);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-weight: 600;
+        font-size: 0.98rem;
+      }
+      .error.show { display: block; }
+      /* --- Latest + stats --- */
+      .latest-big {
+        font-size: 2.6rem;
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.01em;
+      }
+      .latest-big .slash { color: var(--ink-soft); font-weight: 400; }
+      .latest-big .sys-num { color: var(--sys); }
+      .latest-big .dia-num { color: var(--dia); }
+      .latest-meta { color: var(--ink-soft); margin-top: 6px; font-size: 0.98rem; }
+      .pill {
+        display: inline-block;
+        font-size: 0.85rem;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1.5px solid currentColor;
+        vertical-align: middle;
+        white-space: nowrap;
+      }
+      .pill.normal { color: var(--ok); }
+      .pill.elevated { color: var(--warn); }
+      .pill.stage1 { color: var(--warn); }
+      .pill.stage2, .pill.crisis { color: var(--high); }
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .stat {
+        background: var(--surface-2);
+        border-radius: 10px;
+        padding: 10px 8px;
+        text-align: center;
+      }
+      .stat .v { font-size: 1.3rem; font-weight: 800; line-height: 1.1; }
+      .stat .k { font-size: 0.8rem; color: var(--ink-soft); margin-top: 2px; }
+      .empty-note { color: var(--ink-soft); font-size: 1rem; margin: 0; }
+      /* --- Chart --- */
+      .chart-wrap { margin-top: 14px; }
+      .chart-wrap svg { width: 100%; height: auto; display: block; }
+      .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 0.9rem; color: var(--ink-soft); margin-top: 6px; }
+      .legend .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+      /* --- History --- */
+      ul.readings { list-style: none; margin: 0; padding: 0; }
+      li.reading {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 2px;
+        border-bottom: 1px solid var(--line);
+      }
+      li.reading:last-child { border-bottom: none; }
+      .r-main { flex: 1 1 auto; min-width: 0; }
+      .r-nums { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
+      .r-nums .sys-num { color: var(--sys); }
+      .r-nums .dia-num { color: var(--dia); }
+      .r-nums .slash { color: var(--ink-soft); font-weight: 400; }
+      .r-pulse { font-size: 0.95rem; font-weight: 600; color: var(--ink-soft); margin-left: 8px; white-space: nowrap; }
+      .r-when { color: var(--ink-soft); font-size: 0.9rem; margin-top: 4px; }
+      .r-note { font-size: 0.92rem; margin-top: 2px; overflow-wrap: anywhere; }
+      .del {
+        flex: 0 0 auto;
+        background: none;
+        border: 1.5px solid var(--line);
+        color: var(--ink-soft);
+        border-radius: 8px;
+        font-size: 1.05rem;
+        width: 2.6rem;
+        height: 2.6rem;
+        min-height: 2.6rem;
+        cursor: pointer;
+      }
+      .del:active { border-color: var(--high); color: var(--high); }
+      /* --- Footer actions --- */
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .actions button {
+        flex: 1 1 140px;
+        background: var(--surface);
+        color: var(--ink);
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        font-size: 1rem;
+        font-weight: 600;
+        padding: 12px 10px;
+        min-height: 3rem;
+        cursor: pointer;
+      }
+      .actions button.danger { color: var(--high); border-color: var(--high); }
+      .actions button.armed { background: var(--high); color: #fff; }
+      .feedback { min-height: 1.4em; color: var(--ok); font-weight: 600; font-size: 0.95rem; margin: 10px 0 0; }
+      .fineprint { color: var(--ink-soft); font-size: 0.85rem; margin-top: 18px; }
+      @media (max-width: 380px) {
+        .fields { gap: 8px; }
+        .field input { font-size: 1.45rem; }
+        .latest-big { font-size: 2.2rem; }
+        .stat .v { font-size: 1.1rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Blood Pressure Log</h1>
+      <p class="sub">Type in a reading and tap Add. The date and time are set to right now — change them to add a reading from earlier. The log saves on this phone as you go.</p>
+
+      <section class="card" aria-labelledby="add-h">
+        <h2 id="add-h">Add a reading</h2>
+        <form id="add-form" novalidate>
+          <div class="fields">
+            <div class="field">
+              <label for="sys">Top number<span class="unit">systolic</span></label>
+              <input id="sys" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="120" />
+            </div>
+            <div class="field">
+              <label for="dia">Bottom number<span class="unit">diastolic</span></label>
+              <input id="dia" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="80" />
+            </div>
+            <div class="field">
+              <label for="pulse">Pulse<span class="unit">optional</span></label>
+              <input id="pulse" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="72" />
+            </div>
+          </div>
+          <div class="note-field">
+            <label for="note">Note <span class="unit">(optional — e.g. “before breakfast”, “left arm”)</span></label>
+            <input id="note" type="text" autocomplete="off" maxlength="80" />
+          </div>
+          <div class="dt-fields">
+            <div class="field">
+              <label for="rdate">Date</label>
+              <input id="rdate" type="date" />
+            </div>
+            <div class="field">
+              <label for="rtime">Time</label>
+              <input id="rtime" type="time" />
+            </div>
+          </div>
+          <p class="dt-hint">Set to right now — change the date and time to add a reading from earlier.</p>
+          <p class="error" id="form-error" role="alert"></p>
+          <button class="add-btn" type="submit">Add reading</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="latest-h">
+        <h2 id="latest-h">Latest reading</h2>
+        <div id="latest-body">
+          <p class="empty-note">No readings yet. Your most recent reading will show here.</p>
+        </div>
+        <div class="stats" id="stats" hidden>
+          <div class="stat"><div class="v" id="stat-count">0</div><div class="k">Readings</div></div>
+          <div class="stat"><div class="v" id="stat-avg7">–</div><div class="k">Average, last 7 days</div></div>
+          <div class="stat"><div class="v" id="stat-avgall">–</div><div class="k">Average, all readings</div></div>
+        </div>
+        <div class="chart-wrap" id="chart-wrap" hidden>
+          <div id="chart"></div>
+          <div class="legend">
+            <span><span class="sw" style="background: var(--sys)"></span>Top number</span>
+            <span><span class="sw" style="background: var(--dia)"></span>Bottom number</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="history-h">
+        <h2 id="history-h">All readings</h2>
+        <p class="empty-note" id="history-empty">Nothing logged yet.</p>
+        <ul class="readings" id="readings"></ul>
+      </section>
+
+      <div class="actions">
+        <button type="button" id="copy-btn">Copy the log</button>
+        <button type="button" id="csv-btn">Download as a file</button>
+        <button type="button" id="clear-btn" class="danger">Clear all readings</button>
+      </div>
+      <p class="feedback" id="feedback" aria-live="polite"></p>
+
+      <p class="fineprint">The labels beside each reading use the American Heart Association ranges: Normal is under 120 and under 80; Elevated is 120–129 and under 80; High Stage 1 is 130–139 or 80–89; High Stage 2 is 140 or higher, or 90 or higher. This log keeps your numbers — it doesn’t diagnose anything. Take it along to your appointments.</p>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+        var KEY = "bloodPressureLog.v1";
+
+        var form = document.getElementById("add-form");
+        var sysEl = document.getElementById("sys");
+        var diaEl = document.getElementById("dia");
+        var pulseEl = document.getElementById("pulse");
+        var noteEl = document.getElementById("note");
+        var dateEl = document.getElementById("rdate");
+        var timeEl = document.getElementById("rtime");
+        var errEl = document.getElementById("form-error");
+        var latestBody = document.getElementById("latest-body");
+        var statsEl = document.getElementById("stats");
+        var statCount = document.getElementById("stat-count");
+        var statAvg7 = document.getElementById("stat-avg7");
+        var statAvgAll = document.getElementById("stat-avgall");
+        var chartWrap = document.getElementById("chart-wrap");
+        var chartEl = document.getElementById("chart");
+        var listEl = document.getElementById("readings");
+        var historyEmpty = document.getElementById("history-empty");
+        var feedback = document.getElementById("feedback");
+        var copyBtn = document.getElementById("copy-btn");
+        var csvBtn = document.getElementById("csv-btn");
+        var clearBtn = document.getElementById("clear-btn");
+
+        var readings = load();
+        readings.sort(function (a, b) { return b.t - a.t; });
+
+        function load() {
+          try {
+            var raw = localStorage.getItem(KEY);
+            if (!raw) return [];
+            var arr = JSON.parse(raw);
+            if (!Array.isArray(arr)) return [];
+            return arr.filter(function (r) {
+              return r && typeof r.sys === "number" && typeof r.dia === "number" && typeof r.t === "number";
+            });
+          } catch (e) { return []; }
+        }
+        function save() {
+          try { localStorage.setItem(KEY, JSON.stringify(readings)); } catch (e) {}
+        }
+
+        var dateFmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+        var timeFmt = new Intl.DateTimeFormat("en-CA", { hour: "numeric", minute: "2-digit" });
+
+        function whenText(t) {
+          var d = new Date(t);
+          return dateFmt.format(d) + " · " + timeFmt.format(d);
+        }
+
+        function category(sys, dia) {
+          if (sys > 180 || dia > 120) return { key: "crisis", label: "Very high" };
+          if (sys >= 140 || dia >= 90) return { key: "stage2", label: "High · Stage 2" };
+          if (sys >= 130 || dia >= 80) return { key: "stage1", label: "High · Stage 1" };
+          if (sys >= 120) return { key: "elevated", label: "Elevated" };
+          return { key: "normal", label: "Normal" };
+        }
+
+        function esc(s) {
+          return String(s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+
+        function avg(list) {
+          if (!list.length) return null;
+          var s = 0, d = 0;
+          list.forEach(function (r) { s += r.sys; d += r.dia; });
+          return Math.round(s / list.length) + "/" + Math.round(d / list.length);
+        }
+
+        function render() {
+          if (!readings.length) {
+            latestBody.innerHTML = '<p class="empty-note">No readings yet. Your most recent reading will show here.</p>';
+            statsEl.hidden = true;
+            chartWrap.hidden = true;
+          } else {
+            var latest = readings[0];
+            var cat = category(latest.sys, latest.dia);
+            var html = '<div class="latest-big"><span class="sys-num">' + latest.sys + '</span><span class="slash"> / </span><span class="dia-num">' + latest.dia + "</span></div>";
+            html += '<div class="latest-meta">' + esc(whenText(latest.t));
+            if (latest.pulse) html += " · Pulse " + latest.pulse;
+            html += ' &nbsp;<span class="pill ' + cat.key + '">' + cat.label + "</span></div>";
+            if (latest.note) html += '<div class="latest-meta">' + esc(latest.note) + "</div>";
+            latestBody.innerHTML = html;
+
+            var weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            var last7 = readings.filter(function (r) { return r.t >= weekAgo; });
+            statCount.textContent = readings.length;
+            statAvg7.textContent = avg(last7) || "–";
+            statAvgAll.textContent = avg(readings) || "–";
+            statsEl.hidden = false;
+            renderChart();
+          }
+
+          historyEmpty.style.display = readings.length ? "none" : "";
+          var out = "";
+          readings.forEach(function (r, i) {
+            var c = category(r.sys, r.dia);
+            out += '<li class="reading"><div class="r-main">';
+            out += '<div class="r-nums"><span class="sys-num">' + r.sys + '</span><span class="slash">/</span><span class="dia-num">' + r.dia + "</span>";
+            if (r.pulse) out += '<span class="r-pulse">Pulse ' + r.pulse + "</span>";
+            out += "</div>";
+            out += '<div class="r-when">' + esc(whenText(r.t)) + ' &nbsp;<span class="pill ' + c.key + '">' + c.label + "</span></div>";
+            if (r.note) out += '<div class="r-note">' + esc(r.note) + "</div>";
+            out += '</div><button type="button" class="del" data-del="' + i + '" aria-label="Delete this reading">✕</button></li>';
+          });
+          listEl.innerHTML = out;
+        }
+
+        function renderChart() {
+          var pts = readings.slice(0, 20).slice().reverse();
+          if (pts.length < 2) { chartWrap.hidden = true; return; }
+          var W = 520, H = 150, padL = 34, padR = 10, padT = 12, padB = 22;
+          var vals = [];
+          pts.forEach(function (r) { vals.push(r.sys, r.dia); });
+          var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+          min = Math.floor((min - 10) / 10) * 10; if (min < 0) min = 0;
+          max = Math.ceil((max + 10) / 10) * 10;
+          if (max === min) max = min + 10;
+          function X(i) { return padL + (W - padL - padR) * (i / (pts.length - 1)); }
+          function Y(v) { return padT + (H - padT - padB) * (1 - (v - min) / (max - min)); }
+          var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Chart of recent readings">';
+          [min, Math.round((min + max) / 2), max].forEach(function (g) {
+            s += '<line x1="' + padL + '" y1="' + Y(g) + '" x2="' + (W - padR) + '" y2="' + Y(g) + '" stroke="var(--line)" stroke-width="1"/>';
+            s += '<text x="' + (padL - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" font-size="11" fill="var(--ink-soft)">' + g + "</text>";
+          });
+          function line(key, color) {
+            var d = "";
+            pts.forEach(function (r, i) { d += (i === 0 ? "M" : "L") + X(i).toFixed(1) + " " + Y(r[key]).toFixed(1) + " "; });
+            var o = '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+            pts.forEach(function (r, i) { o += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(r[key]).toFixed(1) + '" r="3" fill="' + color + '"/>'; });
+            return o;
+          }
+          s += line("sys", "#b3263a");
+          s += line("dia", "#1d5fa8");
+          s += "</svg>";
+          chartEl.innerHTML = s;
+          chartWrap.hidden = false;
+        }
+
+        function pad2(n) { return (n < 10 ? "0" : "") + n; }
+        function setNowFields() {
+          var d = new Date();
+          dateEl.value = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+          timeEl.value = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        }
+        setNowFields();
+
+        function showError(msg) {
+          errEl.textContent = msg;
+          errEl.classList.add("show");
+        }
+        function clearError() {
+          errEl.textContent = "";
+          errEl.classList.remove("show");
+        }
+        function say(msg) {
+          feedback.textContent = msg;
+          setTimeout(function () { if (feedback.textContent === msg) feedback.textContent = ""; }, 4000);
+        }
+
+        function parseNum(el) {
+          var v = el.value.replace(/[^0-9]/g, "");
+          return v === "" ? null : parseInt(v, 10);
+        }
+
+        form.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          clearError();
+          var sys = parseNum(sysEl), dia = parseNum(diaEl), pulse = parseNum(pulseEl);
+          if (sys === null || dia === null) { showError("Type in both the top and bottom numbers first."); return; }
+          if (sys < 60 || sys > 260) { showError("The top number looks off — it should be between 60 and 260. Check it and try again."); sysEl.focus(); return; }
+          if (dia < 30 || dia > 180) { showError("The bottom number looks off — it should be between 30 and 180. Check it and try again."); diaEl.focus(); return; }
+          if (dia >= sys) { showError("The bottom number should be lower than the top number. Check the two numbers and try again."); return; }
+          if (pulse !== null && (pulse < 30 || pulse > 220)) { showError("The pulse looks off — it should be between 30 and 220, or leave it blank."); pulseEl.focus(); return; }
+
+          var t = Date.now();
+          if (dateEl.value) {
+            var dp = dateEl.value.split("-");
+            var tp = timeEl.value ? timeEl.value.split(":") : null;
+            var nowD = new Date();
+            var hh = tp ? parseInt(tp[0], 10) : nowD.getHours();
+            var mm = tp ? parseInt(tp[1], 10) : nowD.getMinutes();
+            t = new Date(parseInt(dp[0], 10), parseInt(dp[1], 10) - 1, parseInt(dp[2], 10), hh, mm).getTime();
+            if (isNaN(t)) { showError("That date doesn't look right — check it and try again."); dateEl.focus(); return; }
+            if (t > Date.now() + 60000) { showError("That date and time haven't happened yet — pick the day and time the reading was taken."); dateEl.focus(); return; }
+          }
+
+          readings.push({ sys: sys, dia: dia, pulse: pulse, note: noteEl.value.trim(), t: t });
+          readings.sort(function (a, b) { return b.t - a.t; });
+          save();
+          render();
+          sysEl.value = ""; diaEl.value = ""; pulseEl.value = ""; noteEl.value = "";
+          setNowFields();
+          say("Reading added.");
+          sysEl.focus();
+        });
+
+        listEl.addEventListener("click", function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest("[data-del]") : null;
+          if (!btn) return;
+          var i = parseInt(btn.getAttribute("data-del"), 10);
+          if (isNaN(i) || !readings[i]) return;
+          readings.splice(i, 1);
+          save();
+          render();
+          say("Reading deleted.");
+        });
+
+        function logText() {
+          var lines = ["Blood Pressure Log", ""];
+          readings.slice().reverse().forEach(function (r) {
+            var line = whenText(r.t) + " — " + r.sys + "/" + r.dia;
+            if (r.pulse) line += " · Pulse " + r.pulse;
+            line += " (" + category(r.sys, r.dia).label + ")";
+            if (r.note) line += " — " + r.note;
+            lines.push(line);
+          });
+          var a = avg(readings);
+          if (a) { lines.push(""); lines.push("Average of all " + readings.length + " readings: " + a); }
+          return lines.join("\n");
+        }
+
+        function fallbackCopy(text) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+
+        copyBtn.addEventListener("click", function () {
+          if (!readings.length) { say("Nothing to copy yet — add a reading first."); return; }
+          var text = logText();
+          function done() { say("Copied. You can paste it into a message or a note."); }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+          } else { fallbackCopy(text); done(); }
+        });
+
+        csvBtn.addEventListener("click", function () {
+          if (!readings.length) { say("Nothing to download yet — add a reading first."); return; }
+          var rows = ["Date,Time,Top (systolic),Bottom (diastolic),Pulse,Range,Note"];
+          readings.slice().reverse().forEach(function (r) {
+            var d = new Date(r.t);
+            var note = (r.note || "").replace(/"/g, '""');
+            rows.push([
+              dateFmt.format(d),
+              timeFmt.format(d),
+              r.sys, r.dia,
+              r.pulse || "",
+              category(r.sys, r.dia).label,
+              '"' + note + '"'
+            ].join(","));
+          });
+          var blob = new Blob([rows.join("\n")], { type: "text/csv" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "blood-pressure-log.csv";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          say("File downloaded — look for blood-pressure-log.csv in your downloads.");
+        });
+
+        var clearArmed = false, clearTimer = null;
+        clearBtn.addEventListener("click", function () {
+          if (!readings.length) { say("The log is already empty."); return; }
+          if (!clearArmed) {
+            clearArmed = true;
+            clearBtn.textContent = "Tap again to clear ALL readings";
+            clearBtn.classList.add("armed");
+            clearTimer = setTimeout(function () {
+              clearArmed = false;
+              clearBtn.textContent = "Clear all readings";
+              clearBtn.classList.remove("armed");
+            }, 5000);
+            return;
+          }
+          clearTimeout(clearTimer);
+          clearArmed = false;
+          clearBtn.textContent = "Clear all readings";
+          clearBtn.classList.remove("armed");
+          readings = [];
+          save();
+          render();
+          say("All readings cleared.");
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
